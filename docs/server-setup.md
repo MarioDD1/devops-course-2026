@@ -214,3 +214,35 @@ sudo nginx -t && sudo systemctl reload nginx.
 - /var/log/nginx/devops-site.error.log
 
 Снимок VirtualBox: 04-nginx-https.
+
+## Ansible — практическая работа 11
+
+Ansible запускается из Ubuntu WSL и управляет Ubuntu Server 24.04 в VirtualBox по SSH. Адрес VM в сети Host-only — `192.168.56.101`.
+
+- `inventory/bootstrap.ini` используется для первого запуска под пользователем `student` по паролю.
+- `inventory/prod.ini` используется для дальнейших запусков под пользователем `devops` по SSH-ключу `~/.ssh/devops_vm`.
+- Роль `base` устанавливает системные пакеты и Docker Engine из официального репозитория.
+- Роль `ssh` добавляет открытый ключ для `devops`, настраивает SSH и открывает в UFW порты `22/tcp` и `80/tcp`.
+- Роль `nginx` настраивает обратный прокси на порту `80` и проверяет конфигурацию перед её перезагрузкой.
+- Роль `app` загружает образ из GHCR, запускает контейнер `devops-ci-app` и проверяет `/health`.
+
+Образ приложения — `ghcr.io/mariodd1/devops-ci-app:82607f2af6e8e03850c99745f1ece16ac6efe46e`. Контейнер доступен на `127.0.0.1:5000` внутри VM. Из WSL приложение проверяется через Nginx по адресу `http://192.168.56.101/health`.
+
+Команды из Ubuntu WSL:
+
+```bash
+cd ~/devops-course-2026/ansible
+ansible-galaxy collection install -r requirements.yml
+
+# Первичная настройка чистой VM
+ansible-playbook -i inventory/bootstrap.ini site.yml --ask-pass --ask-become-pass
+
+# Повторное применение конфигурации и аудит через prod
+ansible-playbook site.yml
+ansible-playbook verify.yml
+
+# Проверка приложения через Nginx
+curl --noproxy '*' -i http://192.168.56.101/health
+```
+
+Повторное применение конфигурации завершилось с `changed=0`. После ручного изменения конфигурации Nginx и удаления контейнера `site.yml` восстановил сервис, и `/health` снова вернул HTTP 200. Попытка загрузить образ с несуществующим тегом завершилась ошибкой, а запущенный контейнер продолжил обслуживать запросы. `verify.yml` обнаружил остановленный контейнер и успешно прошёл после его восстановления через `site.yml`.

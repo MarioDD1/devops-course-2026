@@ -1,0 +1,6 @@
+---
+app_image: "ghcr.io/mariodd1/devops-ci-app"
+app_tag: "82607f2af6e8e03850c99745f1ece16ac6efe46e"
+app_container_name: "devops-ci-app"
+app_host_port: 5000
+app_internal_port: 5000
